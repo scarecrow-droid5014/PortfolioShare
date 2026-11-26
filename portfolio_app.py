@@ -378,7 +378,7 @@ with tab_reb:
     else:
         quotes = {ticker: saved_quotes[ticker] for ticker in tickers}
         current_vals = {
-            a["name"]: quotes[a["ticker"]][0] * a["quantity"] if a["quantity"] > 0 else 0
+            a["name"]: quotes[a["ticker"]][0] * a.get("quantity", 0) if a.get("quantity", 0) > 0 else 0
             for a in assets
         }
         if quotes:
@@ -457,7 +457,7 @@ with tab_reb:
                 {
                     "종목명": a_name,
                     "종목코드": item["ticker"],
-                    "보유 수량": item["quantity"],
+                    "보유 수량": item.get("quantity", 0),
                     "종가": f"{close:,}원",
                     "목표비중": f"{w_pct:.1f}%",
                     "현재비중": f"{cur_share_pct:.1f}%",
@@ -540,9 +540,10 @@ with tab_cfg:
         new_reb_day = cc3.number_input("매월 리밸런싱 일자", min_value=1, max_value=31, value=rebalance_day, step=1)
 
         edited_assets = []
-        for i in range(10):
+        for i in range(15):
             asset = assets[i] if i < len(assets) else {}
             account = st.session_state.pf_user
+            st.divider()
             ac1, ac2 = st.columns([2, 1])
             n_val = ac1.text_input(f"종목 {i + 1}", value=asset.get("name", ""),
                                    key=f"cfg_name_{account}_{i}", placeholder="종목명 입력")
