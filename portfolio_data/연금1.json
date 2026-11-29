@@ -1,7 +1,7 @@
 {
   "username": "연금1",
   "pin_hash": "c3b109c7b1e3166e66534af6e523467c76570ef32d0fa8cf52c0d2fe97719d7e",
-  "updated_at": "2026-11-26 14:23:55",
+  "updated_at": "2026-11-29 06:58:16",
   "data": {
     "max_cash_pct": 15.0,
     "use_vix_rule": true,
@@ -9,27 +9,39 @@
     "assets": [
       {
         "name": "미국채10년",
-        "weight": 15.0
+        "weight": 15.0,
+        "ticker": "308620",
+        "quantity": 0
       },
       {
         "name": "국고채10년",
-        "weight": 15.0
+        "weight": 15.0,
+        "ticker": "",
+        "quantity": 0
       },
       {
         "name": "타이거200",
-        "weight": 20.0
+        "weight": 20.0,
+        "ticker": "",
+        "quantity": 0
       },
       {
         "name": "나스닥100",
-        "weight": 15.0
+        "weight": 15.0,
+        "ticker": "",
+        "quantity": 0
       },
       {
         "name": "금",
-        "weight": 15.0
+        "weight": 15.0,
+        "ticker": "",
+        "quantity": 0
       },
       {
         "name": "S&P500",
-        "weight": 20.0
+        "weight": 20.0,
+        "ticker": "",
+        "quantity": 0
       }
     ],
     "latest_values": {
