@@ -314,8 +314,8 @@ with tab_reb:
         saved_principal = int(state.get("total_principal", 0))
 
         c_top1, c_top2, c_top3 = st.columns(3)
-        cur_cash = c_top1.number_input("현재 예수금 (원)", min_value=0, value=saved_cash, step=10000)
-        add_deposit = c_top2.number_input("이번 달 추가 투입금 (원)", min_value=0, value=0, step=50000)
+        cur_cash = c_top1.number_input("현재 예수금 (원)", min_value=0, value=saved_cash, step=10000, help="입금 완료된 금액이 포함된 현재 계좌의 총 예수금을 입력하세요.")
+        add_deposit = c_top2.number_input("이번 달 추가 투입금 (원)", min_value=0, value=0, step=50000, help="총 자산에는 중복 합산되지 않고, 누적 원금 계산에만 더해집니다.")
         base_principal = c_top3.number_input("직전 누적 원금 (원)", min_value=0, value=saved_principal, step=100000)
 
     missing_tickers = [a["name"] for a in assets if not a.get("ticker")]
@@ -386,14 +386,16 @@ with tab_reb:
             st.caption(f"네이버 금융 수정종가 기준 거래일 · {', '.join(close_dates)}")
 
         eval_sum = sum(current_vals.values())
-        total_asset = eval_sum + cur_cash + add_deposit
+        # 입금된 금액이 이미 cur_cash에 포함되어 있으므로 add_deposit은 총자산에 더하지 않음
+        total_asset = eval_sum + cur_cash
+        # 추가 투입금은 누적 원금 계산에만 반영
         new_principal = base_principal + add_deposit
         cum_profit = total_asset - new_principal
         total_ret_pct = (cum_profit / new_principal * 100.0) if new_principal > 0 else 0.0
 
         target_cash_amt = round(total_asset * (target_cash_pct / 100.0))
         investable_amt = total_asset - target_cash_amt
-        cash_diff = target_cash_amt - (cur_cash + add_deposit)
+        cash_diff = target_cash_amt - cur_cash
 
         # 상단 지표 카드
         m1, m2, m3 = st.columns(3)
@@ -401,7 +403,7 @@ with tab_reb:
             st.markdown(
                 f"""
                 <div class="summary-card" style="text-align:center; padding:12px;">
-                    <div style="font-size:0.8rem; color:#6c757d; font-weight:600;">총 자산 (투입 포함)</div>
+                    <div style="font-size:0.8rem; color:#6c757d; font-weight:600;">총 자산</div>
                     <div style="font-size:1.05rem; font-weight:800; color:#111; margin:4px 0; word-break:break-all;">{total_asset:,.0f}원</div>
                     <div style="font-size:0.75rem; color:#0d6efd;">원금 {new_principal:,.0f}원</div>
                 </div>
@@ -472,8 +474,8 @@ with tab_reb:
             {
                 "종목명": "현금(예수금)",
                 "목표비중": f"{target_cash_pct:.2f}%",
-                "현재비중": f"{((cur_cash + add_deposit) / total_asset * 100.0) if total_asset > 0 else 0.0:.2f}%",
-                "현재평가금": f"{cur_cash + add_deposit:,.0f}원",
+                "현재비중": f"{(cur_cash / total_asset * 100.0) if total_asset > 0 else 0.0:.2f}%",
+                "현재평가금": f"{cur_cash:,.0f}원",
                 "목표평가금": f"{target_cash_amt:,.0f}원",
                 "매매가이드": f"{cash_diff:+,.0f}원",
             },
@@ -493,7 +495,7 @@ with tab_reb:
                 "총수익률(%)": round(total_ret_pct, 2),
                 "누적수익금": int(cum_profit),
                 "추가투입": int(add_deposit),
-                "예수금": int(cur_cash + add_deposit),
+                "예수금": int(cur_cash),
                 "목표예수금": int(target_cash_amt),
                 "평가금": int(eval_sum),
                 "VIX": float(input_vix),
@@ -510,7 +512,7 @@ with tab_reb:
             history = sorted(history, key=lambda x: x["날짜"])
 
             state["latest_values"] = current_vals
-            state["latest_cash"] = int(cur_cash + add_deposit)
+            state["latest_cash"] = int(cur_cash)
             state["total_principal"] = int(new_principal)
             state["history"] = history
             st.session_state.pf_state = state
@@ -541,96 +543,4 @@ with tab_cfg:
 
         edited_assets = []
         for i in range(15):
-            asset = assets[i] if i < len(assets) else {}
-            account = st.session_state.pf_user
-            st.divider()
-            ac1, ac2 = st.columns([2, 1])
-            n_val = ac1.text_input(f"종목 {i + 1}", value=asset.get("name", ""),
-                                   key=f"cfg_name_{account}_{i}", placeholder="종목명 입력")
-            w_val = ac2.number_input(f"비중 (%) #{i + 1}", min_value=0.0, max_value=100.0,
-                                     value=float(asset.get("weight", 0)), step=1.0, key=f"cfg_w_{account}_{i}")
-            ac3, ac4 = st.columns([2, 1])
-            ticker = ac3.text_input(f"종목코드 #{i + 1}", value=asset.get("ticker", ""),
-                                    key=f"cfg_ticker_{account}_{i}", placeholder="예: 005930", max_chars=6)
-            quantity = ac4.number_input(f"보유 수량 (주) #{i + 1}", min_value=0,
-                                        value=int(asset.get("quantity", 0)), step=1,
-                                        key=f"cfg_quantity_{account}_{i}")
-            if n_val.strip() or w_val or ticker.strip() or quantity:
-                edited_assets.append({
-                    "name": n_val.strip(),
-                    "weight": float(w_val),
-                    "ticker": ticker.strip().upper(),
-                    "quantity": int(quantity),
-                })
-
-        weight_sum = sum(x["weight"] for x in edited_assets)
-        if abs(weight_sum - 100.0) < 0.01:
-            st.success(f"현재 종목 비중 합계: **{weight_sum:.1f}%** (정상)")
-        else:
-            st.warning(f"현재 종목 비중 합계: **{weight_sum:.1f}%** (100%로 맞추는 것을 권장합니다)")
-
-        save_pf_cfg = st.form_submit_button("💾 포트폴리오 구성 저장하기", use_container_width=True)
-        if save_pf_cfg:
-            names = [a["name"] for a in edited_assets]
-            if not edited_assets or not weight_sum:
-                st.error("최소 1개 종목에 목표 비중을 입력해 주세요.")
-            elif not all(names) or len(set(names)) != len(names):
-                st.error("입력한 각 행에 서로 다른 종목명을 입력해 주세요.")
-            elif any(a["ticker"] and not re.fullmatch(r"[0-9A-Z]{6}", a["ticker"]) for a in edited_assets):
-                st.error("종목코드는 6자리로 입력해 주세요. 예: 005930")
-            elif any(a["quantity"] > 0 and not a["ticker"] for a in edited_assets):
-                st.error("보유 수량이 있는 종목에는 종목코드를 입력해 주세요.")
-            else:
-                updated_state = {
-                    **state,
-                    "max_cash_pct": float(new_max_cash),
-                    "use_vix_rule": bool(new_use_vix),
-                    "rebalance_day": int(new_reb_day),
-                    "assets": edited_assets,
-                }
-                err = None
-                if st.session_state.pf_user:
-                    new_sha, err = save_user_to_github(
-                        st.session_state.pf_user,
-                        st.session_state.pf_pin_hash,
-                        updated_state,
-                        st.session_state.pf_sha,
-                    )
-                    if not err:
-                        st.session_state.pf_sha = new_sha
-                if err:
-                    st.error(err)
-                else:
-                    st.session_state.pf_state = updated_state
-                    st.rerun()
-
-with tab_hist:
-    history = state.get("history", [])
-    if not history:
-        st.info("아직 저장된 리밸런싱 기록이 없습니다.")
-    else:
-        hist_df = pd.DataFrame(history)
-        latest_h = hist_df.iloc[-1]
-
-        hm1, hm2 = st.columns(2)
-        hm1.metric("최신 총 자산", f"{int(latest_h['총자산']):,}원", f"{latest_h['총수익률(%)']:+.2f}%")
-        hm2.metric("누적 수익금", f"{int(latest_h['누적수익금']):+,}원", f"원금 {int(latest_h['원금']):,}원")
-
-        st.line_chart(hist_df.set_index("날짜")[["총자산", "원금"]])
-
-        display_cols = ["날짜", "총자산", "원금", "총수익률(%)", "누적수익금", "추가투입", "예수금", "목표예수금", "VIX", "현금비중(%)", "환율"]
-        avail_cols = [c for c in display_cols if c in hist_df.columns]
-        st.dataframe(hist_df[avail_cols].iloc[::-1], use_container_width=True, hide_index=True)
-
-        if st.button("🗑️ 마지막 기록 1건 삭제", use_container_width=True):
-            state["history"] = history[:-1]
-            st.session_state.pf_state = state
-            if st.session_state.pf_user:
-                new_sha, _ = save_user_to_github(
-                    st.session_state.pf_user,
-                    st.session_state.pf_pin_hash,
-                    state,
-                    st.session_state.pf_sha,
-                )
-                st.session_state.pf_sha = new_sha
-            st.rerun()
+            asset = assets
