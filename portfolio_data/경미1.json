@@ -1,7 +1,7 @@
 {
   "username": "경미1",
   "pin_hash": "c3b109c7b1e3166e66534af6e523467c76570ef32d0fa8cf52c0d2fe97719d7e",
-  "updated_at": "2026-11-29 06:33:12",
+  "updated_at": "2026-11-29 06:33:29",
   "data": {
     "max_cash_pct": 15.0,
     "use_vix_rule": true,
@@ -60,6 +60,12 @@
         "weight": 6.0,
         "ticker": "161510",
         "quantity": 49
+      },
+      {
+        "name": "배당다우존스",
+        "weight": 0.0,
+        "ticker": "",
+        "quantity": 0
       }
     ],
     "latest_values": {
