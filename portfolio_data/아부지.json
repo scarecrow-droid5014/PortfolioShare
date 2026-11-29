@@ -1,7 +1,7 @@
 {
   "username": "아부지",
   "pin_hash": "c3b109c7b1e3166e66534af6e523467c76570ef32d0fa8cf52c0d2fe97719d7e",
-  "updated_at": "2026-11-29 06:06:18",
+  "updated_at": "2026-11-29 06:06:50",
   "data": {
     "max_cash_pct": 15.0,
     "use_vix_rule": true,
@@ -10,8 +10,8 @@
       {
         "name": "KODEX200",
         "weight": 21.0,
-        "ticker": "",
-        "quantity": 0
+        "ticker": "069500",
+        "quantity": 100
       },
       {
         "name": "미국S&P500",
