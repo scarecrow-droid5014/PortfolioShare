@@ -1,7 +1,7 @@
 {
   "username": "아부지",
   "pin_hash": "c3b109c7b1e3166e66534af6e523467c76570ef32d0fa8cf52c0d2fe97719d7e",
-  "updated_at": "2026-11-29 06:04:53",
+  "updated_at": "2026-11-29 06:05:43",
   "data": {
     "max_cash_pct": 15.0,
     "use_vix_rule": true,
@@ -15,7 +15,7 @@
       },
       {
         "name": "미국S&P500",
-        "weight": 15.0,
+        "weight": 20.0,
         "ticker": "",
         "quantity": 0
       },
@@ -26,7 +26,7 @@
         "quantity": 0
       },
       {
-        "name": "국고채10년",
+        "name": "금현물",
         "weight": 15.0,
         "ticker": "",
         "quantity": 0
@@ -34,6 +34,12 @@
       {
         "name": "미국채10년",
         "weight": 15.0,
+        "ticker": "",
+        "quantity": 0
+      },
+      {
+        "name": "국고채10년",
+        "weight": 0.0,
         "ticker": "",
         "quantity": 0
       }
