@@ -1,7 +1,7 @@
 {
   "username": "연금2",
   "pin_hash": "c3b109c7b1e3166e66534af6e523467c76570ef32d0fa8cf52c0d2fe97719d7e",
-  "updated_at": "2026-11-29 07:15:35",
+  "updated_at": "2026-11-29 07:15:44",
   "data": {
     "max_cash_pct": 15.0,
     "use_vix_rule": true,
@@ -9,7 +9,7 @@
     "assets": [
       {
         "name": "미국채10년",
-        "weight": 15.0,
+        "weight": 10.0,
         "ticker": "0091C0",
         "quantity": 365
       },
