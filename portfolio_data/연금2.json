@@ -1,7 +1,7 @@
 {
   "username": "연금2",
   "pin_hash": "c3b109c7b1e3166e66534af6e523467c76570ef32d0fa8cf52c0d2fe97719d7e",
-  "updated_at": "2026-11-29 07:16:16",
+  "updated_at": "2026-11-29 07:16:21",
   "data": {
     "max_cash_pct": 15.0,
     "use_vix_rule": true,
@@ -23,7 +23,7 @@
         "name": "미국채30년",
         "weight": 5.0,
         "ticker": "453850",
-        "quantity": 0
+        "quantity": 244
       },
       {
         "name": "나스닥100",
