@@ -317,6 +317,7 @@ with tab_reb:
             min_value=0,
             value=saved_cash,
             step=10000,
+            key="reb_cur_cash",
             help="입금 완료된 금액이 포함된 현재 계좌의 총 예수금을 입력하세요.",
         )
         add_deposit = c_top2.number_input(
@@ -441,6 +442,9 @@ with tab_reb:
 
         total_weight = sum(float(x["weight"]) for x in assets)
         reb_rows = []
+        trade_deltas = {}
+        estimated_cash_delta = 0
+
         for item in assets:
             a_name = item["name"]
             w_pct = float(item["weight"])
@@ -454,12 +458,18 @@ with tab_reb:
             order_quantity = abs(diff_v) // close
             if order_quantity == 0:
                 action_str = "➖ 유지"
+                signed_qty = 0
             elif diff_v > 0:
                 estimated_amount = order_quantity * close
                 action_str = f"🟢 {order_quantity:,}주 매수 (약 {estimated_amount:,}원)"
+                signed_qty = int(order_quantity)
             else:
                 estimated_amount = order_quantity * close
                 action_str = f"🔴 {order_quantity:,}주 매도 (약 {estimated_amount:,}원)"
+                signed_qty = -int(order_quantity)
+
+            trade_deltas[a_name] = signed_qty
+            estimated_cash_delta -= signed_qty * close
 
             reb_rows.append(
                 {
@@ -490,6 +500,46 @@ with tab_reb:
         df_reb = pd.DataFrame(reb_rows)
         st.dataframe(df_reb, use_container_width=True, hide_index=True)
         st.caption("주문 수량과 예상 금액은 조회한 종가 기준이며, 수수료는 제외됩니다.")
+
+        has_trades = any(q != 0 for q in trade_deltas.values())
+        if st.button("✅ 리밸런싱 완료 (보유 수량 자동 반영)", use_container_width=True, disabled=not has_trades):
+            account = st.session_state.pf_user
+            new_assets = []
+            for idx, item in enumerate(assets):
+                delta = trade_deltas.get(item["name"], 0)
+                updated_qty = max(0, int(item.get("quantity", 0)) + delta)
+                new_assets.append({**item, "quantity": updated_qty})
+
+                cfg_q_key = f"cfg_quantity_{account}_{idx}"
+                if cfg_q_key in st.session_state:
+                    st.session_state[cfg_q_key] = updated_qty
+
+            new_cash_est = max(0, int(cur_cash + estimated_cash_delta))
+            st.session_state["reb_cur_cash"] = new_cash_est
+
+            updated_state = {
+                **state,
+                "assets": new_assets,
+                "latest_cash": new_cash_est,
+            }
+
+            save_err = None
+            if st.session_state.pf_user:
+                new_sha, save_err = save_user_to_github(
+                    st.session_state.pf_user,
+                    st.session_state.pf_pin_hash,
+                    updated_state,
+                    st.session_state.pf_sha,
+                )
+                if not save_err:
+                    st.session_state.pf_sha = new_sha
+
+            if save_err:
+                st.error(f"수량 반영 저장 실패 · {save_err}")
+            else:
+                st.session_state.pf_state = updated_state
+                st.toast("가이드 수량이 보유 수량에 자동 반영되었습니다!", icon="✅")
+                st.rerun()
 
         rec_date = st.date_input("기록 날짜", value=datetime.date.today())
         if st.button("💾 오늘 리밸런싱 내역 저장하기", use_container_width=True):
