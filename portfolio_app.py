@@ -287,6 +287,13 @@ max_cash_pct = float(state.get("max_cash_pct", 15.0))
 use_vix_rule = bool(state.get("use_vix_rule", True))
 rebalance_day = int(state.get("rebalance_day", 20))
 
+# 리밸런싱 자동 반영 직후 위젯 렌더링 전에 세션 값 동기화
+if st.session_state.pop("sync_after_rebalance", False):
+    st.session_state["reb_cur_cash"] = int(state.get("latest_cash", 0))
+    account = st.session_state.pf_user
+    for idx, item in enumerate(assets):
+        st.session_state[f"cfg_quantity_{account}_{idx}"] = int(item.get("quantity", 0))
+
 tab_reb, tab_cfg, tab_hist = st.tabs(["⚖️ 리밸런싱 계산기", "⚙️ 포트폴리오 비중 설정", "📈 수익률 및 히스토리"])
 
 with tab_reb:
@@ -503,20 +510,13 @@ with tab_reb:
 
         has_trades = any(q != 0 for q in trade_deltas.values())
         if st.button("✅ 리밸런싱 완료 (보유 수량 자동 반영)", use_container_width=True, disabled=not has_trades):
-            account = st.session_state.pf_user
             new_assets = []
-            for idx, item in enumerate(assets):
+            for item in assets:
                 delta = trade_deltas.get(item["name"], 0)
                 updated_qty = max(0, int(item.get("quantity", 0)) + delta)
                 new_assets.append({**item, "quantity": updated_qty})
 
-                cfg_q_key = f"cfg_quantity_{account}_{idx}"
-                if cfg_q_key in st.session_state:
-                    st.session_state[cfg_q_key] = updated_qty
-
             new_cash_est = max(0, int(cur_cash + estimated_cash_delta))
-            st.session_state["reb_cur_cash"] = new_cash_est
-
             updated_state = {
                 **state,
                 "assets": new_assets,
@@ -538,7 +538,7 @@ with tab_reb:
                 st.error(f"수량 반영 저장 실패 · {save_err}")
             else:
                 st.session_state.pf_state = updated_state
-                st.toast("가이드 수량이 보유 수량에 자동 반영되었습니다!", icon="✅")
+                st.session_state["sync_after_rebalance"] = True
                 st.rerun()
 
         rec_date = st.date_input("기록 날짜", value=datetime.date.today())
