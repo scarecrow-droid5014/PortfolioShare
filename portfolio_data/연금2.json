@@ -1,7 +1,7 @@
 {
   "username": "연금2",
   "pin_hash": "c3b109c7b1e3166e66534af6e523467c76570ef32d0fa8cf52c0d2fe97719d7e",
-  "updated_at": "2026-11-29 07:22:27",
+  "updated_at": "2026-11-30 01:41:55",
   "data": {
     "max_cash_pct": 15.0,
     "use_vix_rule": true,
@@ -11,61 +11,61 @@
         "name": "미국채10년",
         "weight": 10.0,
         "ticker": "0091C0",
-        "quantity": 365
+        "quantity": 344
       },
       {
         "name": "국고채10년",
         "weight": 10.0,
         "ticker": "471230",
-        "quantity": 32
+        "quantity": 30
       },
       {
         "name": "미국채30년",
         "weight": 5.0,
         "ticker": "453850",
-        "quantity": 244
+        "quantity": 229
       },
       {
         "name": "나스닥100(H)",
         "weight": 15.0,
         "ticker": "448300",
-        "quantity": 222
+        "quantity": 234
       },
       {
         "name": "S&P500(H)",
         "weight": 15.0,
         "ticker": "448290",
-        "quantity": 286
+        "quantity": 288
       },
       {
         "name": "배당다우존스",
         "weight": 10.0,
         "ticker": "458730",
-        "quantity": 235
+        "quantity": 217
       },
       {
         "name": "TIGER200",
         "weight": 15.0,
         "ticker": "102110",
-        "quantity": 58
+        "quantity": 63
       },
       {
         "name": "고배당",
         "weight": 10.0,
         "ticker": "279530",
-        "quantity": 200
+        "quantity": 210
       },
       {
         "name": "금액티브",
         "weight": 5.0,
         "ticker": "0064K0",
-        "quantity": 149
+        "quantity": 158
       },
       {
         "name": "금현물",
         "weight": 5.0,
         "ticker": "411060",
-        "quantity": 69
+        "quantity": 73
       }
     ],
     "latest_values": {
@@ -80,7 +80,7 @@
       "금액티브": 1524270,
       "금현물": 1511445
     },
-    "latest_cash": 3105694,
+    "latest_cash": 2899469,
     "total_principal": 27577868,
     "history": [
       {
