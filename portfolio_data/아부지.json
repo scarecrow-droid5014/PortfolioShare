@@ -1,7 +1,7 @@
 {
   "username": "아부지",
   "pin_hash": "c3b109c7b1e3166e66534af6e523467c76570ef32d0fa8cf52c0d2fe97719d7e",
-  "updated_at": "2026-12-01 04:17:39",
+  "updated_at": "2026-12-01 04:22:59",
   "data": {
     "max_cash_pct": 15.0,
     "use_vix_rule": true,
@@ -11,37 +11,37 @@
         "name": "KODEX200",
         "weight": 21.0,
         "ticker": "069500",
-        "quantity": 100
+        "quantity": 111
       },
       {
         "name": "미국S&P500",
         "weight": 21.0,
         "ticker": "448290",
-        "quantity": 530
+        "quantity": 539
       },
       {
         "name": "금액티브",
         "weight": 9.0,
         "ticker": "0064K0",
-        "quantity": 363
+        "quantity": 385
       },
       {
         "name": "금현물",
         "weight": 9.0,
         "ticker": "411060",
-        "quantity": 169
+        "quantity": 179
       },
       {
         "name": "미국채10년",
         "weight": 20.0,
         "ticker": "308620",
-        "quantity": 800
+        "quantity": 793
       },
       {
         "name": "국고채10년",
         "weight": 20.0,
         "ticker": "471230",
-        "quantity": 83
+        "quantity": 80
       }
     ],
     "latest_values": {
@@ -52,7 +52,7 @@
       "미국채10년": 8892000,
       "국고채10년": 9035380
     },
-    "latest_cash": 5500000,
+    "latest_cash": 4411185,
     "total_principal": 48818386,
     "history": [
       {
