@@ -1,7 +1,7 @@
 {
   "username": "아부지",
   "pin_hash": "c3b109c7b1e3166e66534af6e523467c76570ef32d0fa8cf52c0d2fe97719d7e",
-  "updated_at": "2026-12-01 04:22:59",
+  "updated_at": "2026-12-01 04:24:29",
   "data": {
     "max_cash_pct": 15.0,
     "use_vix_rule": true,
@@ -52,7 +52,7 @@
       "미국채10년": 8892000,
       "국고채10년": 9035380
     },
-    "latest_cash": 4411185,
+    "latest_cash": 8905889,
     "total_principal": 48818386,
     "history": [
       {
