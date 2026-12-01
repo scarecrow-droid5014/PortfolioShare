@@ -1,7 +1,7 @@
 {
   "username": "국민",
   "pin_hash": "c3b109c7b1e3166e66534af6e523467c76570ef32d0fa8cf52c0d2fe97719d7e",
-  "updated_at": "2026-12-01 04:01:21",
+  "updated_at": "2026-12-01 04:05:45",
   "data": {
     "max_cash_pct": 15.0,
     "use_vix_rule": true,
@@ -11,7 +11,7 @@
         "name": "미국채10년",
         "weight": 20.0,
         "ticker": "305080",
-        "quantity": 182
+        "quantity": 183
       },
       {
         "name": "국고채10년",
@@ -23,19 +23,19 @@
         "name": "타이거200",
         "weight": 21.5,
         "ticker": "102110",
-        "quantity": 25
+        "quantity": 27
       },
       {
         "name": "S&P500",
         "weight": 21.5,
         "ticker": "360750",
-        "quantity": 91
+        "quantity": 94
       },
       {
         "name": "금",
         "weight": 17.0,
         "ticker": "0064K0",
-        "quantity": 166
+        "quantity": 176
       }
     ],
     "latest_values": {
@@ -45,7 +45,7 @@
       "S&P500": 2208115,
       "금": 1698180
     },
-    "latest_cash": 1405052,
+    "latest_cash": 1056247,
     "total_principal": 8870124,
     "history": [
       {
