@@ -1,7 +1,9 @@
 import base64
 import datetime
 import hashlib
+import hmac
 import json
+import os
 import re
 import numpy as np
 import pandas as pd
@@ -30,23 +32,100 @@ st.markdown(
 
 
 def get_github_config():
-    token = st.secrets.get("GITHUB_TOKEN", "")
-    repo = st.secrets.get("GITHUB_REPO", "scarecrow-droid5014/PortfolioShare")
+    try:
+        token = st.secrets.get("GITHUB_TOKEN", "")
+        repo = st.secrets.get("GITHUB_REPO", "scarecrow-droid5014/PortfolioShare")
+    except FileNotFoundError:
+        return "", "scarecrow-droid5014/PortfolioShare"
     return token, repo
 
 
 def sanitize_username(username: str) -> str:
-    cleaned = re.sub(r"[^a-zA-Z0-9가-힣_-]", "", username.strip().lower())
+    cleaned = re.sub(r"[^a-zA-Z0-9가-힣_-]", "", str(username or "").strip().lower())
     return cleaned[:30]
 
 
+def query_value(value) -> str:
+    """주소 파라미터가 여러 개로 들어와도 문자열 하나로 안전하게 바꿉니다."""
+    if isinstance(value, (list, tuple)):
+        value = value[0] if value else ""
+    return str(value or "")
+
+
+PBKDF2_ITERATIONS = 600_000
+AUTO_LOGIN_VERSION = "portfolio_auto_v2"
+LEGACY_SHA256_PATTERN = re.compile(r"[0-9a-f]{64}")
+
+
 def hash_pin(pin: str) -> str:
-    return hashlib.sha256(pin.strip().encode("utf-8")).hexdigest()
+    """새 PIN을 PBKDF2-HMAC-SHA256(계정마다 다른 salt)으로 저장합니다. 형식: salt_hex:digest_hex"""
+    salt = os.urandom(16)
+    digest = hashlib.pbkdf2_hmac("sha256", pin.strip().encode("utf-8"), salt, PBKDF2_ITERATIONS)
+    return f"{salt.hex()}:{digest.hex()}"
+
+
+def is_legacy_pin_hash(stored_hash: str) -> bool:
+    """예전 방식(salt 없이 SHA-256 한 번)으로 저장된 PIN 해시인지 확인합니다."""
+    return LEGACY_SHA256_PATTERN.fullmatch((stored_hash or "").strip().lower()) is not None
+
+
+def verify_pin(pin: str, stored_hash: str) -> bool:
+    """새 PBKDF2 해시와 예전 SHA-256 해시를 모두 검증합니다(기존 계정 그대로 로그인)."""
+    pin = (pin or "").strip()
+    stored_hash = (stored_hash or "").strip()
+    if not pin or not stored_hash:
+        return False
+    if is_legacy_pin_hash(stored_hash):
+        legacy_digest = hashlib.sha256(pin.encode("utf-8")).hexdigest()
+        return hmac.compare_digest(legacy_digest, stored_hash.lower())
+    try:
+        salt_hex, expected = stored_hash.split(":", 1)
+        digest = hashlib.pbkdf2_hmac(
+            "sha256", pin.encode("utf-8"), bytes.fromhex(salt_hex), PBKDF2_ITERATIONS
+        )
+        return hmac.compare_digest(digest.hex(), expected.lower())
+    except (AttributeError, ValueError):
+        return False
+
+
+def get_auto_login_secret() -> str:
+    """자동 로그인 토큰 서명에만 쓰는 서버 비밀값. 저장소에 커밋되지 않습니다."""
+    try:
+        secret = st.secrets.get("AUTO_LOGIN_SECRET", "")
+    except FileNotFoundError:
+        secret = ""
+    if secret:
+        return str(secret)
+    token, _ = get_github_config()
+    return token or ""
 
 
 def make_auto_token(username: str, pin_hash: str) -> str:
-    raw = f"{username}:{pin_hash}:portfolio_auto_v1".encode("utf-8")
-    return hashlib.sha256(raw).hexdigest()[:16]
+    """서버 비밀값으로 서명한 자동 로그인 토큰. 공개된 pin_hash만으로는 계산할 수 없습니다."""
+    secret = get_auto_login_secret()
+    if not secret:
+        return ""
+    key = hashlib.sha256(f"{AUTO_LOGIN_VERSION}:{secret}".encode("utf-8")).digest()
+    message = f"{AUTO_LOGIN_VERSION}:{username}:{pin_hash}".encode("utf-8")
+    return hmac.new(key, message, hashlib.sha256).hexdigest()[:32]
+
+
+def verify_auto_token(username: str, pin_hash: str, token: str) -> bool:
+    expected = make_auto_token(username, pin_hash)
+    token = (token or "").strip()
+    if not expected or not token:
+        return False
+    return hmac.compare_digest(expected, token)
+
+
+def apply_remember_me(remember: bool, username: str, pin_hash: str) -> None:
+    """자동 로그인을 원하면 서명된 토큰을 주소에만 남깁니다(서명 키가 없으면 조용히 건너뜁니다)."""
+    if not remember:
+        return
+    auto = make_auto_token(username, pin_hash)
+    if auto:
+        st.query_params["u"] = username
+        st.query_params["k"] = auto
 
 
 def load_user_from_github(username: str):
@@ -63,7 +142,10 @@ def load_user_from_github(username: str):
         "Authorization": f"token {token}",
         "Accept": "application/vnd.github.v3+json",
     }
-    res = requests.get(url, headers=headers, timeout=10)
+    try:
+        res = requests.get(url, headers=headers, timeout=10)
+    except requests.RequestException:
+        return None, None, "GitHub에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요."
     if res.status_code == 200:
         body = res.json()
         raw_content = base64.b64decode(body["content"]).decode("utf-8")
@@ -204,28 +286,34 @@ if "pf_sha" not in st.session_state:
 if "pf_state" not in st.session_state:
     st.session_state.pf_state = json.loads(json.dumps(DEFAULT_STATE))
 
-qp_user = st.query_params.get("u", "")
-qp_key = st.query_params.get("k", "")
-if not st.session_state.pf_user and qp_user and qp_key:
-    safe_u = sanitize_username(qp_user)
-    if safe_u:
-        existing_data, sha, err = load_user_from_github(safe_u)
-        if existing_data and not err:
-            stored_hash = existing_data.get("pin_hash", "")
-            if make_auto_token(safe_u, stored_hash) == qp_key:
-                merged = json.loads(json.dumps(DEFAULT_STATE))
-                merged.update(existing_data.get("data", {}))
-                st.session_state.pf_user = safe_u
-                st.session_state.pf_pin_hash = stored_hash
-                st.session_state.pf_sha = sha
-                st.session_state.pf_state = merged
+qp_user = query_value(st.query_params.get("u", ""))
+qp_key = query_value(st.query_params.get("k", ""))
+qp_user_prefill = sanitize_username(qp_user) if qp_user else ""
+if not st.session_state.pf_user and qp_user_prefill and qp_key:
+    existing_data, sha, err = load_user_from_github(qp_user_prefill)
+    if existing_data and not err:
+        stored_hash = existing_data.get("pin_hash", "")
+        if verify_auto_token(qp_user_prefill, stored_hash, qp_key):
+            merged = json.loads(json.dumps(DEFAULT_STATE))
+            merged.update(existing_data.get("data", {}))
+            st.session_state.pf_user = qp_user_prefill
+            st.session_state.pf_pin_hash = stored_hash
+            st.session_state.pf_sha = sha
+            st.session_state.pf_state = merged
 
 if not st.session_state.pf_user:
     with st.expander("🔑 내 포트폴리오 불러오기 (또는 새 사용자 등록)", expanded=True):
         st.caption("닉네임과 비밀번호(PIN)를 입력하면 클라우드에 내 비중 설정과 리밸런싱 히스토리가 영구 저장됩니다.")
+        if qp_key:
+            st.info(
+                "🔒 보안을 위해 자동 로그인 링크가 새 방식으로 바뀌었습니다. "
+                "예전에 저장한 링크라면 닉네임은 그대로 두고 비밀번호(PIN)만 한 번 입력해 주세요."
+            )
         with st.form("pf_login_form"):
             lc1, lc2 = st.columns(2)
-            in_user = lc1.text_input("닉네임 (영문/한글/숫자)", placeholder="예: lucas")
+            in_user = lc1.text_input(
+                "닉네임 (영문/한글/숫자)", value=qp_user_prefill, placeholder="예: lucas"
+            )
             in_pin = lc2.text_input("비밀번호 (PIN)", type="password", placeholder="4자리 이상")
             remember_me = st.checkbox("📱 이 기기에서 자동 로그인 유지", value=True)
             login_btn = st.form_submit_button("📂 불러오기 / 새 포트폴리오 시작", use_container_width=True)
@@ -235,25 +323,25 @@ if not st.session_state.pf_user:
                 if not safe_u or len(in_pin.strip()) < 4:
                     st.warning("닉네임과 4자리 이상의 비밀번호(PIN)를 입력해 주세요.")
                 else:
-                    p_hash = hash_pin(in_pin)
                     existing_data, sha, err = load_user_from_github(safe_u)
                     if err:
                         st.error(err)
                     elif existing_data is not None:
-                        if existing_data.get("pin_hash") != p_hash:
+                        stored_hash = existing_data.get("pin_hash", "")
+                        if not verify_pin(in_pin, stored_hash):
                             st.error("비밀번호(PIN)가 일치하지 않습니다.")
                         else:
                             merged = json.loads(json.dumps(DEFAULT_STATE))
                             merged.update(existing_data.get("data", {}))
                             st.session_state.pf_user = safe_u
-                            st.session_state.pf_pin_hash = p_hash
+                            # 저장된 해시를 그대로 유지합니다(예전 SHA-256 계정도 파일을 바꾸지 않음).
+                            st.session_state.pf_pin_hash = stored_hash
                             st.session_state.pf_sha = sha
                             st.session_state.pf_state = merged
-                            if remember_me:
-                                st.query_params["u"] = safe_u
-                                st.query_params["k"] = make_auto_token(safe_u, p_hash)
+                            apply_remember_me(remember_me, safe_u, stored_hash)
                             st.rerun()
                     else:
+                        p_hash = hash_pin(in_pin)
                         init_data = json.loads(json.dumps(DEFAULT_STATE))
                         new_sha, save_err = save_user_to_github(safe_u, p_hash, init_data, None)
                         if save_err:
@@ -263,9 +351,7 @@ if not st.session_state.pf_user:
                             st.session_state.pf_pin_hash = p_hash
                             st.session_state.pf_sha = new_sha
                             st.session_state.pf_state = init_data
-                            if remember_me:
-                                st.query_params["u"] = safe_u
-                                st.query_params["k"] = make_auto_token(safe_u, p_hash)
+                            apply_remember_me(remember_me, safe_u, p_hash)
                             st.rerun()
 else:
     uc1, uc2 = st.columns([3, 1])
