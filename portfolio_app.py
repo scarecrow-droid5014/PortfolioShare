@@ -2,6 +2,7 @@ import base64
 import datetime
 import hashlib
 import hmac
+import time
 import json
 import os
 import re
@@ -53,7 +54,8 @@ def query_value(value) -> str:
 
 
 PBKDF2_ITERATIONS = 600_000
-AUTO_LOGIN_VERSION = "portfolio_auto_v2"
+AUTO_LOGIN_VERSION = "portfolio_auto_v3"
+AUTO_LOGIN_TTL = 30 * 24 * 60 * 60
 LEGACY_SHA256_PATTERN = re.compile(r"[0-9a-f]{64}")
 
 
@@ -100,22 +102,52 @@ def get_auto_login_secret() -> str:
     return token or ""
 
 
-def make_auto_token(username: str, pin_hash: str) -> str:
-    """서버 비밀값으로 서명한 자동 로그인 토큰. 공개된 pin_hash만으로는 계산할 수 없습니다."""
-    secret = get_auto_login_secret()
+def sign_auto_token(username: str, pin_hash: str, expires: int) -> str:
+    secret_value = get_auto_login_secret()
+    secret = hashlib.sha256((AUTO_LOGIN_VERSION + ':' + secret_value).encode()).digest() if secret_value else None
     if not secret:
         return ""
-    key = hashlib.sha256(f"{AUTO_LOGIN_VERSION}:{secret}".encode("utf-8")).digest()
-    message = f"{AUTO_LOGIN_VERSION}:{username}:{pin_hash}".encode("utf-8")
-    return hmac.new(key, message, hashlib.sha256).hexdigest()[:32]
+    message = json.dumps([username, pin_hash, expires], ensure_ascii=False, separators=(",", ":"))
+    return hmac.new(secret, message.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def make_auto_token(username: str, pin_hash: str) -> str:
+    expires = int(time.time()) + AUTO_LOGIN_TTL
+    signature = sign_auto_token(username, pin_hash, expires)
+    return f"v2.{expires}.{signature}" if signature else ""
 
 
 def verify_auto_token(username: str, pin_hash: str, token: str) -> bool:
-    expected = make_auto_token(username, pin_hash)
-    token = (token or "").strip()
-    if not expected or not token:
+    if is_legacy_pin_hash(pin_hash) or not re.fullmatch(r"v2\.[0-9]{1,12}\.[0-9a-f]{64}", token):
         return False
-    return hmac.compare_digest(expected, token)
+    _, expires_text, signature = token.split(".")
+    expires = int(expires_text)
+    now = int(time.time())
+    if not now < expires <= now + AUTO_LOGIN_TTL:
+        return False
+    expected = sign_auto_token(username, pin_hash, expires)
+    return bool(expected) and hmac.compare_digest(expected, signature)
+
+
+def migrate_pin(username: str, existing_data: dict, sha: str, new_hash: str):
+    # Update only the PIN field, preserving every existing investment field.
+    token, repo = get_github_config()
+    if not token or not sha:
+        return None, "인증 전환에 필요한 저장소 정보가 없습니다."
+    payload = dict(existing_data)
+    payload["pin_hash"] = new_hash
+    url = f"https://api.github.com/repos/{repo}/contents/portfolio_data/{sanitize_username(username)}.json"
+    body = {"message": "Upgrade PIN hash", "sha": sha,
+            "content": base64.b64encode(json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")).decode("utf-8")}
+    try:
+        response = requests.put(url, headers={"Authorization": f"token {token}", "Accept": "application/vnd.github.v3+json"}, json=body, timeout=10)
+        if response.status_code == 200:
+            new_sha = response.json().get("content", {}).get("sha")
+            if new_sha:
+                return new_sha, None
+    except (requests.RequestException, ValueError):
+        pass
+    return None, "인증 전환을 저장하지 못했습니다. 기존 데이터는 덮어쓰지 않았습니다. 다시 로그인해 주세요."
 
 
 def apply_remember_me(remember: bool, username: str, pin_hash: str) -> None:
@@ -170,8 +202,8 @@ def save_user_to_github(username: str, pin_hash: str, state_data: dict, sha: str
 
     if not sha:
         check_res = requests.get(url, headers=headers, timeout=10)
-        if check_res.status_code == 200:
-            sha = check_res.json().get("sha")
+        if check_res.status_code != 404:
+            return None, "계정이 이미 존재하거나 조회에 실패했습니다. 다시 로그인해 주세요."
 
     payload_obj = {
         "username": safe_user,
@@ -315,7 +347,7 @@ if not st.session_state.pf_user:
                 "닉네임 (영문/한글/숫자)", value=qp_user_prefill, placeholder="예: lucas"
             )
             in_pin = lc2.text_input("비밀번호 (PIN)", type="password", placeholder="4자리 이상")
-            remember_me = st.checkbox("📱 이 기기에서 자동 로그인 유지", value=True)
+            remember_me = st.checkbox("📱 이 기기에서 자동 로그인 유지", value=True, help="자동 로그인 링크는 30일 동안 유효합니다.")
             login_btn = st.form_submit_button("📂 불러오기 / 새 포트폴리오 시작", use_container_width=True)
 
             if login_btn:
@@ -331,10 +363,16 @@ if not st.session_state.pf_user:
                         if not verify_pin(in_pin, stored_hash):
                             st.error("비밀번호(PIN)가 일치하지 않습니다.")
                         else:
+                            if is_legacy_pin_hash(stored_hash):
+                                new_hash = hash_pin(in_pin)
+                                sha, migration_error = migrate_pin(safe_u, existing_data, sha, new_hash)
+                                if migration_error:
+                                    st.error(migration_error)
+                                    st.stop()
+                                stored_hash = new_hash
                             merged = json.loads(json.dumps(DEFAULT_STATE))
                             merged.update(existing_data.get("data", {}))
                             st.session_state.pf_user = safe_u
-                            # 저장된 해시를 그대로 유지합니다(예전 SHA-256 계정도 파일을 바꾸지 않음).
                             st.session_state.pf_pin_hash = stored_hash
                             st.session_state.pf_sha = sha
                             st.session_state.pf_state = merged
