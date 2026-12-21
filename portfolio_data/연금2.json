@@ -1,7 +1,7 @@
 {
   "username": "연금2",
   "pin_hash": "c3b109c7b1e3166e66534af6e523467c76570ef32d0fa8cf52c0d2fe97719d7e",
-  "updated_at": "2026-12-21 00:01:32",
+  "updated_at": "2026-12-21 00:03:50",
   "data": {
     "max_cash_pct": 15.0,
     "use_vix_rule": true,
@@ -80,7 +80,7 @@
       "금액티브": 1616340,
       "금현물": 1599065
     },
-    "latest_cash": 256029,
+    "latest_cash": 3027779,
     "total_principal": 27577868,
     "history": [
       {
