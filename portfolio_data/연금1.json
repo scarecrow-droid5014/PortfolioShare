@@ -1,7 +1,7 @@
 {
   "username": "연금1",
   "pin_hash": "c3b109c7b1e3166e66534af6e523467c76570ef32d0fa8cf52c0d2fe97719d7e",
-  "updated_at": "2026-12-21 00:19:35",
+  "updated_at": "2026-12-21 00:24:02",
   "data": {
     "max_cash_pct": 15.0,
     "use_vix_rule": true,
@@ -11,7 +11,7 @@
         "name": "미국채10년",
         "weight": 11.5,
         "ticker": "308620",
-        "quantity": 317
+        "quantity": 313
       },
       {
         "name": "국고채10년",
@@ -23,25 +23,25 @@
         "name": "KODEX200",
         "weight": 14.0,
         "ticker": "278530",
-        "quantity": 153
+        "quantity": 146
       },
       {
         "name": "나스닥100(H)",
         "weight": 9.0,
         "ticker": "448300",
-        "quantity": 132
+        "quantity": 130
       },
       {
         "name": "나스닥100",
         "weight": 9.0,
         "ticker": "426030",
-        "quantity": 80
+        "quantity": 75
       },
       {
         "name": "S&P500(H)",
         "weight": 11.0,
         "ticker": "448290",
-        "quantity": 199
+        "quantity": 200
       },
       {
         "name": "S&P500",
@@ -53,19 +53,19 @@
         "name": "wideMOAT",
         "weight": 11.0,
         "ticker": "309230",
-        "quantity": 109
+        "quantity": 112
       },
       {
         "name": "금액티브",
         "weight": 6.0,
         "ticker": "0064K0",
-        "quantity": 179
+        "quantity": 176
       },
       {
         "name": "금현물",
         "weight": 6.0,
         "ticker": "411060",
-        "quantity": 83
+        "quantity": 82
       }
     ],
     "latest_values": {
@@ -80,7 +80,7 @@
       "금액티브": 1831170,
       "금현물": 1818115
     },
-    "latest_cash": 3345489,
+    "latest_cash": 3765134,
     "total_principal": 24600000,
     "history": [
       {
